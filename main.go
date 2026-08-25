@@ -59,8 +59,8 @@ func main() {
 
 	// Start API server in another goroutine
 	go func() {
-		fmt.Println("API Server running on :8085")
-		err := http.ListenAndServe(":8085", nil)
+		fmt.Println("API Server running on :8082")
+		err := http.ListenAndServe(":8082", nil)
 		if err != nil {
 			panic(err)
 		}
@@ -155,14 +155,14 @@ func process(nc *nats.Conn, health models.Health) {
 		if health.Timestamp == "" {
 
 			// Endpoint didn't send timestamp
-			eventTime = time.Now()
+			eventTime = time.Now().UTC()
 
 		} else {
 
 			eventTime, err = time.Parse(time.RFC3339, health.Timestamp)
 			if err != nil {
 				fmt.Println("Invalid endpoint timestamp. Using current time.")
-				eventTime = time.Now()
+				eventTime = time.Now().UTC()
 			}
 		}
 

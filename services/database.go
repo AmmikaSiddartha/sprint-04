@@ -1,4 +1,4 @@
-//need to addd trace id
+// need to addd trace id
 package services
 
 import (
@@ -27,7 +27,8 @@ func InsertTelemetry(conn *pgx.Conn, event *models.TelemetryEvent) error {
 			"MemoryUsage",
 			"ResponseTime",
 			"ErrorCount",
-			"ServiceStatus"
+			"ServiceStatus",
+			"TraceID"
 		)
 		VALUES
 		($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
@@ -44,11 +45,12 @@ func InsertTelemetry(conn *pgx.Conn, event *models.TelemetryEvent) error {
 		event.Payload.ResponseTime,
 		event.Payload.ErrorCount,
 		event.Payload.ServiceStatus,
+		event.TraceID,
 	)
 
 	return err
 }
-func GetAllTelemetry(conn *pgx.Conn) ([] models.TelemetryEvent, error) {
+func GetAllTelemetry(conn *pgx.Conn) ([]models.TelemetryEvent, error) {
 	rows, err := conn.Query(
 		context.Background(),
 		`SELECT
@@ -63,7 +65,8 @@ func GetAllTelemetry(conn *pgx.Conn) ([] models.TelemetryEvent, error) {
         "MemoryUsage",
         "ResponseTime",
         "ErrorCount",
-        "ServiceStatus"
+        "ServiceStatus",
+		"TraceID"
     FROM telemetry`,
 	)
 
@@ -94,6 +97,7 @@ func GetAllTelemetry(conn *pgx.Conn) ([] models.TelemetryEvent, error) {
 			&response,
 			&errorCount,
 			&status,
+			&event.TraceID,
 		)
 
 		if err != nil {
@@ -129,7 +133,8 @@ func GetTelemetryByID(conn *pgx.Conn, id string) (*models.TelemetryEvent, error)
 		"MemoryUsage",
 		"ResponseTime",
 		"ErrorCount",
-		"ServiceStatus"
+		"ServiceStatus",
+		"TraceID"
 	FROM telemetry
 	WHERE "EventID"=$1
 	`,
@@ -157,6 +162,7 @@ func GetTelemetryByID(conn *pgx.Conn, id string) (*models.TelemetryEvent, error)
 		&response,
 		&errorCount,
 		&status,
+		&event.TraceID,
 	)
 
 	if err != nil {
@@ -190,7 +196,8 @@ func GetTelemetryByTime(conn *pgx.Conn, start string, end string) ([]models.Tele
             "MemoryUsage",
             "ResponseTime",
             "ErrorCount",
-            "ServiceStatus"
+            "ServiceStatus",
+			"TraceID"
         FROM telemetry
         WHERE "Timestamp" BETWEEN $1 AND $2
         `,
@@ -229,6 +236,7 @@ func GetTelemetryByTime(conn *pgx.Conn, start string, end string) ([]models.Tele
 			&response,
 			&errorCount,
 			&status,
+			&event.TraceID,
 		)
 
 		if err != nil {
