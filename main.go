@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 	"telemetry-collector/services"
 	"time"
 
@@ -14,59 +16,86 @@ import (
 
 	"net/http"
 
+	"log/slog"
 	"github.com/nats-io/nats.go"
 )
 
+var cfg Config
+
 func main() {
 
-	fmt.Println("Main program started")
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	slog.SetDefault(logger)
 
-	nc, err := NatsConnection()
-	if err != nil {
-		fmt.Println("NATS Connection Error:", err)
-		return
+	cfg = loadConfig()
+	slog.Info("config loaded", "port", cfg.Port, "db_url", cfg.DBURL, "nats_url", cfg.NATSURL, "service_name", cfg.ServiceName)
+
+	if cfg.DBURL == "" {
+		slog.Error("missing DB_URL")
+		os.Exit(1)
+	}
+	if cfg.NATSURL == "" {
+		slog.Error("missing NATS_URL")
+		os.Exit(1)
 	}
 
-	fmt.Println("Connected to NATS")
+	// expose DB_URL to packages that use db.Connect() wrapper
+	os.Setenv("DB_URL", cfg.DBURL)
 
+	conn, err := db.Connect()
+	if err != nil {
+		slog.Error("failed to connect to postgres", "error", err)
+		os.Exit(1)
+	}
+	defer conn.Close(context.Background())
+
+	nc, err := connectNATS(cfg.NATSURL, cfg.ServiceName)
+	if err != nil {
+		slog.Error("failed to connect to nats", "error", err)
+		os.Exit(1)
+	}
+	defer nc.Close()
+
+	stopCtx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	// Subscribe to health events
 	_, err = nc.Subscribe("infrastructure.health", func(msg *nats.Msg) {
-
-		fmt.Println("Received a message!")
-		fmt.Println("Subscribed successfully")
+		slog.Info("received event", "subject", msg.Subject)
 
 		var health models.Health
-
-		err := json.Unmarshal(msg.Data, &health)
-		if err != nil {
-			fmt.Println(err)
+		if err := json.Unmarshal(msg.Data, &health); err != nil {
+			slog.Error("failed to unmarshal health event", "error", err)
 			return
 		}
 
 		process(nc, health)
 	})
-
 	if err != nil {
 		panic(err)
 	}
 
-	fmt.Println("Subscribed successfully")
-	fmt.Println("Waiting for Health events...")
+	slog.Info("subscribed to infrastructure.health, waiting for events")
 
-	// Register API routes
+	// Register API routes (existing handlers)
 	http.HandleFunc("/telemetry", HandleTelemetry)
 	http.HandleFunc("/telemetry/", HandleTelemetryByID)
 	http.HandleFunc("/telemetry/time", HandleTelemetryByTime)
 
-	// Start API server in another goroutine
+	// Start API server with graceful shutdown
+	server := &http.Server{Addr: ":" + cfg.Port}
 	go func() {
-		fmt.Println("API Server running on :8085")
-		err := http.ListenAndServe(":8085", nil)
-		if err != nil {
-			panic(err)
+		slog.Info("API Server running", "port", cfg.Port)
+		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			slog.Error("server failed", "error", err)
 		}
 	}()
 
-	select {}
+	<-stopCtx.Done()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	slog.Info("shutting down")
+	server.Shutdown(ctx)
 }
 
 // process
@@ -124,7 +153,7 @@ func process(nc *nats.Conn, health models.Health) {
 		fmt.Println("No matching event found.")
 		return
 	}
-	conn, err := db.Connect()
+		conn, err := db.Connect()
 	if err != nil {
 		panic(err)
 	}
@@ -262,7 +291,7 @@ func process(nc *nats.Conn, health models.Health) {
 			panic(err)
 		}
 
-		err = PublishTelemetry(nc, matched)
+		err = PublishTelemetry(nc, cfg.TelemetrySubject, matched)
 		if err != nil {
 			fmt.Println("Failed to publish telemetry:", err)
 			continue

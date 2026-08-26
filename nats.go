@@ -1,31 +1,31 @@
 package main
 
 import (
-	"github.com/nats-io/nats.go"
 	"encoding/json"
+	"log/slog"
+
+	"github.com/nats-io/nats.go"
 
 	"telemetry-collector/models"
 )
 
-func NatsConnection()(*nats.Conn, error) {
-
-	nc, err := nats.Connect("nats://localhost:4222")
+func connectNATS(natsURL, serviceName string) (*nats.Conn, error) {
+	nc, err := nats.Connect(natsURL, nats.Name(serviceName))
 	if err != nil {
 		return nil, err
-
 	}
+
+	slog.Info("connected to NATS", "url", natsURL)
 	return nc, nil
-
 }
-func PublishTelemetry(nc *nats.Conn, event models.TelemetryEvent) error {
 
+func PublishTelemetry(nc *nats.Conn, subject string, event models.TelemetryEvent) error {
 	data, err := json.Marshal(event)
 	if err != nil {
 		return err
 	}
 
-	err = nc.Publish("telemetry.events", data)
-	if err != nil {
+	if err := nc.Publish(subject, data); err != nil {
 		return err
 	}
 

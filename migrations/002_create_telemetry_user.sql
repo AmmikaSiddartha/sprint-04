@@ -1,0 +1,5 @@
+CREATE ROLE telemetry_user WITH LOGIN PASSWORD 'telemetry_pass';
+GRANT CONNECT ON DATABASE medapati_cloud TO telemetry_user;
+GRANT USAGE ON SCHEMA public TO telemetry_user;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO telemetry_user;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO telemetry_user;
