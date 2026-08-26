@@ -44,24 +44,17 @@ func main() {
 
 	conn, err := db.Connect()
 	if err != nil {
-		slog.Error("failed to connect to postgres", "error", err)
-		os.Exit(1)
+		fmt.Println("NATS Connection Error:", err)
+		return
 	}
-	defer conn.Close(context.Background())
 
-	nc, err := connectNATS(cfg.NATSURL, cfg.ServiceName)
-	if err != nil {
-		slog.Error("failed to connect to nats", "error", err)
-		os.Exit(1)
-	}
-	defer nc.Close()
+	fmt.Println("Connected to NATS")
 
-	stopCtx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
+	_, err = nc.Subscribe ("infrastructure.health", func(msg *nats.Msg) {
 
-	// Subscribe to health events
-	_, err = nc.Subscribe("infrastructure.health", func(msg *nats.Msg) {
-		slog.Info("received event", "subject", msg.Subject)
+
+		fmt.Println("Received a message!")
+		fmt.Println("Subscribed successfully")
 
 		var health models.Health
 		if err := json.Unmarshal(msg.Data, &health); err != nil {
@@ -105,7 +98,7 @@ func process(nc *nats.Conn, health models.Health) {
 
 	fmt.Println("Health Endpoint Data")
 	fmt.Println("-----------------------------")
-	fmt.Println("Trace Id  :", health.TraceID)
+	fmt.Println("Trace Id  :",health.TraceID)
 	fmt.Println("Status    :", health.Status)
 	fmt.Println("Service   :", health.Service)
 	fmt.Println("Version   :", health.Version)
@@ -198,8 +191,7 @@ func process(nc *nats.Conn, health models.Health) {
 		//  the validation code HERE
 
 		telemetry := models.Telemetry{
-
-			TraceID:       health.TraceID,
+			
 			ServiceName:   matched.Payload.Service,
 			CPUUsage:      matched.Payload.CPUUsage,
 			MemoryUsage:   matched.Payload.MemoryUsage,

@@ -3,7 +3,7 @@ package models
 import "time"
 
 type Telemetry struct {
-	TraceID       string
+	TraceId       string
 	ServiceName   string
 	CPUUsage      float64
 	MemoryUsage   float64
