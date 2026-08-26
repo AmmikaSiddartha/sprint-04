@@ -11,7 +11,7 @@ type TelemetryEvent struct {
 	EventID       string    `json:"EventID"`
 	EventType     string    `json:"EventType"`
 	Source        string    `json:"Source"`
-	CorrelationID string    `json:"correlation_id"`
+	CorrelationID string    `json:"CorrelationID"`
 	Timestamp     time.Time `json:"Timestamp"`
 	Payload       Payload   `json:"Payload"`
 }
